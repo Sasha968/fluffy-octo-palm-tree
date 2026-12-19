@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Алиса</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; min-height: 100vh; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { text-align: center; color: white; margin-bottom: 20px; font-size: 28px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .chat-box { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 15px; padding: 20px; margin-bottom: 20px; min-height: 400px; max-height: 60vh; overflow-y: auto; border: 1px solid rgba(255,255,255,0.2); }
+        .message { margin: 12px 0; padding: 12px 16px; border-radius: 12px; word-wrap: break-word; animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .user { background: rgba(0,123,255,0.8); text-align: right; margin-left: 40px; }
+        .bot { background: rgba(255,255,255,0.15); margin-right: 40px; }
+        .progress-container { background: rgba(0,0,0,0.3); border-radius: 8px; margin: 10px 0; overflow: hidden; }
+        .progress-bar { height: 24px; background: linear-gradient(90deg, #00d4ff, #00ff88); width: 0%; transition: width 0.3s; text-align: center; line-height: 24px; color: black; font-weight: bold; font-size: 14px; }
+        .input-area { display: flex; gap: 10px; margin-bottom: 15px; }
+        input { flex: 1; padding: 15px; font-size: 16px; border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; background: rgba(255,255,255,0.1); color: white; backdrop-filter: blur(10px); }
+        input::placeholder { color: rgba(255,255,255,0.6); }
+        button { padding: 15px 25px; font-size: 16px; background: rgba(255,255,255,0.2); color: white; border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; cursor: pointer; font-weight: bold; backdrop-filter: blur(10px); transition: all 0.2s; }
+        button:active { transform: scale(0.95); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .download-btn { background: rgba(0,255,136,0.3); border-color: #00ff88; margin-top: 10px; width: 100%; }
+        .hint { font-size: 13px; color: rgba(255,255,255,0.7); text-align: center; margin-top: 10px; }
+        .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+        .example-btn { padding: 8px 12px; font-size: 13px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 3D Алиса</h1>
+        <div class="examples">
+            <button class="example-btn" onclick="setInput('куб 20')">куб</button>
+            <button class="example-btn" onclick="setInput('шестерёнка 20 12')">⚙️ шестерня</button>
+            <button class="example-btn" onclick="setInput('звезда 5 30')">⭐ звезда</button>
+            <button class="example-btn" onclick="setInput('сердце 20')">❤️ сердце</button>
+            <button class="example-btn" onclick="setInput('крест 20 6')">✚ крест</button>
+            <button class="example-btn" onclick="setInput('спираль 10 30 5')">🌀 спираль</button>
+            <button class="example-btn" onclick="setInput('колесо 25 8')">🔵 колесо</button>
+            <button class="example-btn" onclick="setInput('катер 100 40 25')">🚤 корпус катера</button>
+        </div>
+        <div class="chat-box" id="chatBox">
+            <div class="message bot">Привет! Я строю 3D точно по размерам, без ИИ и без ключей. Понимаю: куб, короб, шар, цилиндр, конус, тор, призма, пирамида, октаэдр, ⚙️ шестерня, ⭐ звезда, ❤️ сердце, ✚ крест, 🌀 спираль, 🔵 колесо, 🚤 корпус катера. Примеры: "звезда 5 30", "катер 100 40 25".</div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Например: звезда 5 30" onkeypress="if(event.key==='Enter')sendMessage()">
+            <button id="sendBtn" onclick="sendMessage()">➤</button>
+        </div>
+        <div class="hint">⚡ Всё мгновенно, точно в мм, оффлайн. Никакого 402.</div>
+    </div>
+
+    <script>
+        function setInput(t){ document.getElementById('userInput').value=t; sendMessage(); }
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim().toLowerCase();
+            if (!text) return;
+            addMessage(text, 'user'); input.value = '';
+            document.getElementById('sendBtn').disabled = true;
+            setTimeout(() => processCommand(text), 250);
+        }
+        function addMessage(text, type) {
+            const chatBox = document.getElementById('chatBox');
+            const msg = document.createElement('div');
+            msg.className = 'message ' + type; msg.textContent = text;
+            chatBox.appendChild(msg); chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        function addProgress() {
+            const chatBox = document.getElementById('chatBox');
+            const d = document.createElement('div'); d.className='message bot'; d.id='progressDiv';
+            d.innerHTML = `<div>Создаю модель...</div><div class="progress-container"><div class="progress-bar" id="progressBar">0%</div></div>`;
+            chatBox.appendChild(d); chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        function updateProgress(p, t){ const b=document.getElementById('progressBar'); if(b){b.style.width=p+'%';b.textContent=p+'%';} if(t){const d=document.getElementById('progressDiv');if(d)d.firstChild.textContent=t;} }
+        function nums(text){ const m=text.match(/\d+(\.\d+)?/g); return m?m.map(Number):[]; }
+
+        // ===== Параметрические генераторы =====
+        function makeGear(teeth, outerR, depth){
+            const rootR=outerR*0.78, holeR=Math.max(outerR*0.22,2), shape=new THREE.Shape(), step=Math.PI*2/teeth;
+            shape.moveTo(rootR,0);
+            for(let i=0;i<teeth;i++){const b=i*step;
+                shape.lineTo(Math.cos(b+step*0.10)*rootR,Math.sin(b+step*0.10)*rootR);
+                shape.lineTo(Math.cos(b+step*0.25)*outerR,Math.sin(b+step*0.25)*outerR);
+                shape.lineTo(Math.cos(b+step*0.40)*outerR,Math.sin(b+step*0.40)*outerR);
+                shape.lineTo(Math.cos(b+step*0.55)*rootR,Math.sin(b+step*0.55)*rootR);
+            }
+            shape.closePath(); const h=new THREE.Path(); h.absarc(0,0,holeR,0,Math.PI*2,true); shape.holes.push(h);
+            const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false}); g.center(); return g;
+        }
+        function makeStar(points, outerR, depth){
+            const innerR=outerR*0.45, shape=new THREE.Shape(), step=Math.PI/points;
+            shape.moveTo(outerR,0);
+            for(let i=1;i<=points*2;i++){ const r=i%2?innerR:outerR; shape.lineTo(Math.cos(i*step)*r,Math.sin(i*step)*r); }
+            shape.closePath(); const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false}); g.center(); return g;
+        }
+        function makeHeart(scale, depth){
+            const shape=new THREE.Shape(); const s=scale/16;
+            shape.moveTo(0, -10*s);
+            for(let t=0;t<=Math.PI*2;t+=0.1){ const x=16*Math.pow(Math.sin(t),3)*s; const y=(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*s; shape.lineTo(x,y); }
+            shape.closePath(); const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false}); g.center(); return g;
+        }
+        function makeCross(arm, thick, depth){
+            const h=thick/2, shape=new THREE.Shape();
+            shape.moveTo(-h,-arm); shape.lineTo(h,-arm); shape.lineTo(h,-h); shape.lineTo(arm,-h);
+            shape.lineTo(arm,h); shape.lineTo(h,h); shape.lineTo(h,arm); shape.lineTo(-h,arm);
+            shape.lineTo(-h,h); shape.lineTo(-arm,h); shape.lineTo(-arm,-h); shape.lineTo(-h,-h); shape.closePath();
+            const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false}); g.center(); return g;
+        }
+        function makeSpring(radius, height, turns, wire){
+            const pts=[]; const steps=turns*32;
+            for(let i=0;i<=steps;i++){ const t=i/steps; const a=t*turns*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a)*radius, t*height, Math.sin(a)*radius)); }
+            const curve=new THREE.CatmullRomCurve3(pts); return new THREE.TubeGeometry(curve, steps*2, wire||radius*0.15, 12, false);
+        }
+        function makeWheel(R, depth){
+            const parts=[];
+            const rim=new THREE.TorusGeometry(R,R*0.18,16,40); rim.rotateX(Math.PI/2); parts.push(rim);
+            const hub=new THREE.CylinderGeometry(R*0.25,R*0.25,depth,24); hub.rotateX(Math.PI/2); parts.push(hub);
+            const spokes=6; for(let i=0;i<spokes;i++){ const a=i*Math.PI*2/spokes; const sp=new THREE.CylinderGeometry(R*0.06,R*0.06,R*0.9,8); sp.rotateZ(Math.PI/2); sp.rotateY(a); parts.push(sp); }
+            return mergeGeos(parts);
+        }
+        function mergeGeos(list){
+            // простой merge без BufferGeometryUtils: склеиваем позиции/нормали вручную
+            let posCount=0, idxCount=0;
+            list.forEach(g=>{ g.computeBoundingBox&&g.computeBoundingBox(); posCount+=g.attributes.position.count; if(g.index)idxCount+=g.index.count; else idxCount+=g.attributes.position.count; });
+            const pos=new Float32Array(posCount*3), nor=new Float32Array(posCount*3);
+            const idx=new Uint32Array(idxCount);
+            let pOff=0, iOff=0, vOff=0;
+            list.forEach(g=>{ const p=g.attributes.position.array, n=g.attributes.normal.array; for(let i=0;i<p.length;i++){pos[pOff+i]=p[i]; nor[pOff+i]=n[i];} pOff+=p.length;
+                if(g.index){ const gi=g.index.array; for(let i=0;i<gi.length;i++) idx[iOff+i]=gi[i]+vOff; iOff+=gi.length; } else { for(let i=0;i<g.attributes.position.count;i++) idx[iOff+i]=vOff+i; iOff+=g.attributes.position.count; }
+                vOff+=g.attributes.position.count; });
+            const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('normal',new THREE.BufferAttribute(nor,3)); geo.setIndex(new THREE.BufferAttribute(idx,1)); return geo;
+        }
+        function makeHull(len, width, height){
+            // вид сверху: корма прямая, борта, нос сужается
+            const shape=new THREE.Shape(); const L=len/2, W=width/2;
+            shape.moveTo(-L,-W); shape.lineTo(-L,W); shape.lineTo(L*0.2,W);
+            shape.quadraticCurveTo(L*0.7,W*0.7, L,0); shape.quadraticCurveTo(L*0.7,-W*0.7, L*0.2,-W); shape.closePath();
+            const g=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:true,bevelThickness:height*0.15,bevelSize:width*0.08,bevelSegments:4}); g.center(); return g;
+        }
+
+        function tryLocalParse(text){
+            const n=nums(text);
+            if(text.includes('куб')||text.includes('cube')||text.includes('квадрат')){const s=n[0]||10;return{geometry:new THREE.BoxGeometry(s,s,s),name:`куб_${s}`};}
+            if(text.includes('короб')||text.includes('брус')||text.includes('параллелепипед')||text.includes('пластин')||text.includes('plate')){const x=n[0]||30,y=n[1]||20,z=n[2]||10;return{geometry:new THREE.BoxGeometry(x,y,z),name:`короб_${x}_${y}_${z}`};}
+            if(text.includes('шестер')||text.includes('gear')||text.includes('зубчат')){const r=n[0]||20,teeth=n[1]||12,d=n[2]||5;return{geometry:makeGear(teeth,r,d),name:`шестерня_${teeth}_${r}`};}
+            if(text.includes('звезд')||text.includes('star')){const pts=n[0]||5,r=n[1]||30;return{geometry:makeStar(pts,r,r*0.3),name:`звезда_${pts}_${r}`};}
+            if(text.includes('сердц')||text.includes('heart')){const s=n[0]||20;return{geometry:makeHeart(s,s*0.6),name:`сердце_${s}`};}
+            if(text.includes('крест')||text.includes('cross')){const a=n[0]||20,t=n[1]||6;return{geometry:makeCross(a,t,t),name:`крест_${a}_${t}`};}
+            if(text.includes('спирал')||text.includes('пружин')||text.includes('spring')||text.includes('helix')){const r=n[0]||10,h=n[1]||30,turns=n[2]||5;return{geometry:makeSpring(r,h,turns,r*0.15),name:`спираль_${r}_${h}`};}
+            if(text.includes('колесо')||text.includes('rim')||text.includes('wheel')||text.includes('обод')){const r=n[0]||25,d=n[1]||8;return{geometry:makeWheel(r,d),name:`колесо_${r}_${d}`};}
+            if(text.includes('катер')||text.includes('корпус')||text.includes('лодк')||text.includes('hull')||text.includes('boat')){const l=n[0]||100,w=n[1]||40,h=n[2]||25;return{geometry:makeHull(l,w,h),name:`катер_${l}_${w}_${h}`};}
+            if(text.includes('сфер')||text.includes('шар')||text.includes('sphere')||text.includes('ball')){const r=n[0]||10;return{geometry:new THREE.SphereGeometry(r,32,32),name:`сфера_${r}`};}
+            if(text.includes('цилиндр')||text.includes('cylinder')||text.includes('труба')||text.includes('вал')){const r=n[0]||10,h=n[1]||(n[0]?n[0]*2:20);return{geometry:new THREE.CylinderGeometry(r,r,h,32),name:`цилиндр_${r}_${h}`};}
+            if(text.includes('конус')||text.includes('cone')){const r=n[0]||10,h=n[1]||(n[0]?n[0]*2:20);return{geometry:new THREE.ConeGeometry(r,h,32),name:`конус_${r}_${h}`};}
+            if(text.includes('пирамид')){const r=n[0]||10,h=n[1]||(n[0]?n[0]*2:20);return{geometry:new THREE.ConeGeometry(r,h,4),name:`пирамида_${r}_${h}`};}
+            if(text.includes('тор')||text.includes('torus')||text.includes('бублик')||text.includes('кольц')){const R=n[0]||10,r=n[1]||(n[0]?n[0]/3:3);return{geometry:new THREE.TorusGeometry(R,r,16,48),name:`тор_${R}_${r}`};}
+            if(text.includes('призм')||text.includes('шестиугольн')){const r=n[0]||10,h=n[1]||(n[0]?n[0]*2:20);return{geometry:new THREE.CylinderGeometry(r,r,h,6),name:`призма_${r}_${h}`};}
+            if(text.includes('октаэдр')||text.includes('алмаз')||text.includes('diamond')){const r=n[0]||10;return{geometry:new THREE.OctahedronGeometry(r),name:`октаэдр_${r}`};}
+            if(text.includes('тетраэдр')||text.includes('пирамидка')){const r=n[0]||10;return{geometry:new THREE.TetrahedronGeometry(r),name:`тетраэдр_${r}`};}
+            if(text.includes('икосаэдр')||text.includes('мяч')||text.includes('football')){const r=n[0]||10;return{geometry:new THREE.IcosahedronGeometry(r),name:`икосаэдр_${r}`};}
+            return null;
+        }
+
+        async function processCommand(text){
+            const local=tryLocalParse(text);
+            if(!local){ addMessage('❌ Не понял. Напиши: куб, шестерня, звезда, сердце, крест, спираль, колесо, катер, цилиндр, тор...','bot'); document.getElementById('sendBtn').disabled=false; return; }
+            addProgress(); updateProgress(50,'Создаю...'); await new Promise(r=>setTimeout(r,250)); updateProgress(100,'Готово!');
+            setTimeout(()=>{ const p=document.getElementById('progressDiv'); if(p)p.remove(); createSTLFromGeometry(local.geometry,text,local.name); document.getElementById('sendBtn').disabled=false; },350);
+        }
+        function createSTLFromGeometry(geometry,description,customName){
+            const mesh=new THREE.Mesh(geometry); const exporter=new THREE.STLExporter(); const stl=exporter.parse(mesh);
+            const blob=new Blob([stl],{type:'application/octet-stream'}); const url=URL.createObjectURL(blob);
+            const fileName=(customName||'model')+'_'+Date.now()+'.stl'; addMessage('✅ Модель готова!','bot');
+            const chatBox=document.getElementById('chatBox'); const d=document.createElement('div'); d.className='message bot';
+            d.innerHTML=`<div><strong>Запрос:</strong> ${description}</div><button class="download-btn" onclick="downloadFile('${url}','${fileName}')">📥 Скачать STL</button>`;
+            chatBox.appendChild(d); chatBox.scrollTop=chatBox.scrollHeight;
+        }
+        function downloadFile(url,filename){ const l=document.createElement('a'); l.href=url; l.download=filename; document.body.appendChild(l); l.click(); document.body.removeChild(l); }
+    </script>
+</body>
+</html>
